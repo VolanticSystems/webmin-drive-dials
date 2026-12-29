@@ -12,7 +12,8 @@ filesystems on them, and the largest users of the space.
 ![Who's using it tab: the largest users and the largest Virtualmin domains](screenshots/whos-using-it.png)
 
 *User names, domains, the host name and its address in the screenshots are
-replaced with example values. The figures are real.*
+replaced with example values. The figures are real. The screenshots are from the
+earlier version (see Status); the line above the drives reads differently now.*
 
 ## What it shows
 
@@ -27,8 +28,8 @@ replaced with example values. The figures are real.*
 - Used space is total minus free, the way the Dashboard dial counts it. The
   blocks ext4 reserves for root count as used, so for the same filesystems the
   page and the dial show the same percentage.
-- A badge on each entry says whether it is counted on the Dashboard dial. See
-  "Known limitation" below.
+- A badge on each entry says whether the Dashboard dial counts it, fully,
+  partly or not at all. The badge links to the setting that decides this.
 
 **Who's using it tab**
 
@@ -41,34 +42,41 @@ replaced with example values. The figures are real.*
 
 - A panel with the usage of the counted filesystems.
 - A separate dial for spinning drives, if there are any, so a large, slow
-  drive has its own figure. (Newer than the screenshots.)
+  drive has its own figure. (Not in the screenshots.)
 
-## Known limitation
+## What the dial counts
 
-The *Counted* badges, the "Who's using it" tab and the Dashboard panel follow
-Virtualmin's old setting "Filesystems to include in local disk space"
-(`collect_fs`). Neither Webmin nor Virtualmin acts on that setting. On our
-server three small local patches make it work, dial included; they change
-files that belong to Webmin and Virtualmin, so they are not included here.
+Since version 2.680, Webmin can leave filesystems out of the Dashboard's disk
+total ([webmin/webmin#2870](https://github.com/webmin/webmin/pull/2870)). The
+fields are in the module configuration of Disk and Network Filesystems:
+filesystem types, mount points, or a regular expression.
 
-Webmin 2.680 added a proper setting: the Dashboard exclusions in the module
-configuration of Disk and Network Filesystems
-([webmin/webmin#2870](https://github.com/webmin/webmin/pull/2870)). **This
-module does not read it yet.** On another server the badges can therefore
-disagree with the dial. Reading that setting is the next step.
+This module has no such setting of its own. It asks Webmin's own filter which
+filesystems count, and uses the answer for the badges, the "Who's using it"
+tab and the Dashboard panel. The dial for spinning drives ignores the
+exclusions on purpose: it is there for the drives that were left out.
+
+On a Webmin older than 2.680 everything counts, as it does on the dial, and
+the badges are not links.
+
+Authentic Theme keeps a copy of the Dashboard. After a change of the setting,
+the page is right at once; the dial follows when the Dashboard refreshes.
 
 ## Status
 
-In daily use on one production server: AlmaLinux 10, Webmin 2.680, Virtualmin
-8.3, two 512 GB NVMe SSDs in RAID and one 22 TB HDD. It has not been tested
-anywhere else, and there is no packaged release. The drive grouping reads
-`/sys`, so it is Linux only.
+Written for one production server: AlmaLinux 10, Webmin 2.680, Virtualmin 8.3,
+two 512 GB NVMe SSDs in RAID and one 22 TB HDD. An earlier version has been in
+daily use there since October 2026. That version followed a workaround from
+before Webmin had the setting. The version here follows the setting itself. It
+passes the tests below on that server, but it is not in daily use yet.
+
+It has not been tested anywhere else, and there is no packaged release. The
+drive grouping reads `/sys`, so it is Linux only.
 
 The code is public so that the Webmin maintainers can see all of it. Whether
 a page like this belongs in Webmin itself is being discussed in
 [webmin/webmin#2878](https://github.com/webmin/webmin/issues/2878). A version
-for Webmin would read the new exclusions, and would be named `disk-usage`
-itself instead of redirecting.
+for Webmin would be named `disk-usage` itself instead of redirecting.
 
 ## How the dial opens this page
 
@@ -84,7 +92,7 @@ is not changed.
 | `disk-focus/index.cgi` | the page with the two tabs |
 | `disk-focus/system_info.pl` | the Dashboard panel and the dial for spinning drives |
 | `disk-focus/disk-focus-lib.pl` | which filesystems are counted, and their totals |
-| `disk-focus/collect-fs-lib.pl` | drive grouping, SSD or HDD, RAID levels, the `collect_fs` setting |
+| `disk-focus/storage-lib.pl` | drive grouping, SSD or HDD, RAID levels |
 | `disk-usage/` | the hidden redirect |
 | `tests/` | the checks described below |
 
@@ -96,16 +104,16 @@ elsewhere.
 
 | Test | What it checks |
 |---|---|
-| `test-disk-page-render.pl` | the figures on the page against Webmin's disk data, `repquota` and `virtualmin list-domains` |
-| `test-hdd-dial.pl` | the dial for spinning drives against `df` |
-| `test-dial-agreement.pl` | for seven values of `collect_fs`, that the storage marked *Counted* adds up to what the dial counts on our server |
-| `test-panel-numbers.pl` | that the Dashboard panel uses the same rule for used space as the dial |
-| `test-collect-fs.pl` | drive grouping, RAID labels, bind mounts and the settings form |
-| `test-dial-route.pl` | the `disk-usage` module and the way back after saving; following the redirect itself needs a browser |
+| `test-disk-page-render.pl` | the figures on the page against Webmin's disk data, `repquota` and `virtualmin list-domains`, and the badges under five exclusion settings |
+| `test-exclusions.pl` | what counts under nine exclusion settings, against a written list, `df` and Webmin's own Dashboard total; also a Webmin without the setting |
+| `test-hdd-dial.pl` | the dial for spinning drives against `df`, and that exclusions do not remove it |
+| `test-panel-numbers.pl` | the figures in the Dashboard panel against `df` |
+| `test-storage-groups.pl` | drives, sizes and SSD or HDD against `lsblk`; grouping, RAID labels and bind mounts |
+| `test-dial-route.pl` | the `disk-usage` module, the link to the setting and the way back after saving; following the redirect itself needs a browser |
 
-Some tests can be pointed at another copy of the code (`DF_PAGE`, `DF_DIR`,
-`DF_LIB`, `HDD_SYSINFO`), to confirm that they fail on a version with the
-fault they guard against.
+The tests change exclusion settings in their own memory only, never in Webmin's
+configuration. `DF_DIR` points a test at another copy of the module, to confirm
+that it fails on a version with the fault it guards against.
 
 ## Licence
 

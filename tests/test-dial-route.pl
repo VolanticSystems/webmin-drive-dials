@@ -4,7 +4,7 @@
 #   - the theme sends the dial to /disk-usage only if foreign_available says so
 #   - the hidden flag must keep it out of the menu
 #   - disk-usage/index.cgi must redirect to /disk-focus/
-#   - the dashboard panel must follow the dial's setting (/ and /boot)
+#   - the badge must open the right settings, and Save must come back here
 BEGIN {
 	push(@INC, "/usr/libexec/webmin");
 	$ENV{'WEBMIN_CONFIG'} = '/etc/webmin';
@@ -36,17 +36,20 @@ else {
 	check(($loc || '') =~ m{/disk-focus/$} ? 1 : 0, "disk-usage redirects to /disk-focus/", $loc || substr($out, 0, 80));
 	}
 
-&foreign_require("disk-focus", "disk-focus-lib.pl");
-my @d = map { $_->{'dir'} } &disk_focus::list_focus_disks();
-my %vc = &foreign_config("virtual-server");
-my $want = collect_fs::wanted_dirs($vc{'collect_fs'} || '');
-my @exp = $want ? sort keys %$want : ();
-check(!$want || "@{[sort @d]}" eq "@exp", "dashboard panel follows the dial setting", "@d (setting wants @exp)");
-
-# After Save, Webmin returns to /virtual-server/ + _cscript; the badge passes
+# After Save, Webmin returns to /mount/ + _cscript; the badge passes
 # _cscript=../disk-focus/ so that must land on the disk page.
 do "/usr/libexec/webmin/config-lib.pl";
-my $back = &link_config_cparams("virtual-server", { '_cscript' => '../disk-focus/' });
-check($back eq "/virtual-server/../disk-focus/", "Save returns to the disk page", $back);
+my $back = &link_config_cparams("mount", { '_cscript' => '../disk-focus/' });
+check($back eq "/mount/../disk-focus/", "Save returns to the disk page", $back);
+
+# The badge's link must open the section that has the exclusion fields.
+my ($sect, $found);
+open(my $ci, "<", "/usr/libexec/webmin/mount/config.info") || die "config.info: $!";
+while (my $l = <$ci>) {
+	$sect = $1 if ($l =~ /^(line\d+)=/);
+	$found = $sect if ($l =~ /^sysinfo_exclude_mounts=/);
+	}
+close($ci);
+check(($found || '') eq 'line1', "exclusion fields are in the section the badge opens", $found);
 print "\nfailures: $fails\n";
 exit($fails ? 1 : 0);

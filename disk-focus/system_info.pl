@@ -1,12 +1,13 @@
 do 'disk-focus-lib.pl';
 
 # list_system_info(&data, &in, &modskip)
-# Contributes a dashboard panel showing usage for the nominated mounts only,
+# Contributes a dashboard panel with the filesystems the disk dial counts,
 # and a dial for the spinning drives if there are any.
 sub list_system_info
 {
 my @disks = &list_focus_disks();
-return () if (!@disks);
+my @hdd = &list_hdd_groups();
+return () if (!@disks && !@hdd);
 
 &load_theme_library();
 
@@ -29,7 +30,10 @@ foreach my $d (@disks) {
 	}
 
 my $header;
-if (@disks > 1) {
+if (!@disks) {
+	$header = $text{'df_none'};
+	}
+elsif (@disks > 1) {
 	$header = &text('df_header_multi', scalar(@disks),
 			&nice_size($used), &nice_size($total), $pc);
 	}
@@ -48,7 +52,6 @@ my @rv = ({ 'type'   => 'chart',
 # A round dial for the spinning bulk drive(s), drawn as
 # inline SVG (the theme's four top dials are fixed; a module may only add
 # sections, and the theme strips scripts from them, so no JS gauge).
-my @hdd = &list_hdd_groups();
 if (@hdd) {
 	push(@rv, { 'type' => 'html',
 		    'id'   => 'disk_focus_hdd',

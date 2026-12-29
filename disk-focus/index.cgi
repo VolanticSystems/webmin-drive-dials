@@ -7,26 +7,20 @@
 #                      count; its Counted / Not counted badge opens the setting
 #   Who's using it   - the biggest users and Virtualmin domains on that storage
 #
-# Storage is grouped (collect-fs-lib.pl list_groups): drives used together, such
-# as our server's RAID 0 NVMe pair, are one entry, because half of a striped pair is
-# not something you can choose. SSD/HDD comes from the kernel's rotational flag.
+# Storage is grouped (storage-lib.pl list_groups): drives used together, such
+# as a RAID 0 pair, are one entry, because half of a striped pair is not a
+# meaningful unit. SSD/HDD comes from the kernel's rotational flag.
 # The dial reaches this page through the hidden 'disk-usage' module, which the
 # theme already prefers over Disk Quotas for the disk dial.
 
 require './disk-focus-lib.pl';
-require './collect-fs-lib.pl';
 &ReadParse();
 
-my %vc;
-%vc = &foreign_config("virtual-server") if (&foreign_check("virtual-server"));
-my $setting = $vc{'collect_fs'} || '';
-
-&foreign_require("mount");
-my (undef, undef, $allfs, undef) = &mount::local_disk_space();
-my %fs = map { $_->{'dir'}, $_ } @$allfs;
-my $want = &dial_counted_dirs($setting, \%fs);	# undef = everything counted
-my $counted = sub { !$want || $want->{$_[0]} };
-my @groups = collect_fs::list_groups();
+my @all = &local_filesystems();
+my %fs = map { $_->{'dir'}, $_ } @all;
+my %want = map { $_->{'dir'}, 1 } &counted_filesystems();
+my $counted = sub { $want{$_[0]} };
+my @groups = disk_storage::list_groups();
 
 &ui_print_header(undef, $text{'index_title'}, "", undef, 0, 1);
 # Back to the dashboard the dial was clicked on (Virtualmin's, if it is installed).
@@ -37,15 +31,16 @@ print "<p><a class='btn btn-default' href='$dash'>&larr; Back to dashboard</a></
 my $mode = $in{'mode'} || 'storage';
 my @tabs = ( [ 'storage',  'Storage' ],
 	     [ 'users',    "Who's using it" ] );
-# The badges open Virtualmin's Status collection settings, where
-# "Filesystems to include in local disk space" decides what the dial counts.
-my $can_set = &foreign_available("virtual-server");
+# The badges open the settings of Disk and Network Filesystems, where the
+# "exclude from Dashboard" fields decide what the dial counts.
+my %access = &get_module_acl(undef, "mount");
+my $can_set = &can_exclude() && &foreign_available("mount") && !$access{'noconfig'};
 print &ui_tabs_start(\@tabs, 'mode', $mode, 1);
 
 # ------------------------------------------------------------------- storage
 print &ui_tabs_start_tab('mode', 'storage');
-print "<p><b>The dial counts</b> ", &describe_setting($setting, \@groups),
-      ($can_set ? " Click a <i>Counted</i> or <i>Not counted</i> badge to change it." : ""),
+print "<p><b>The dial counts</b> ", &describe_counted(),
+      ($can_set ? " Click a badge to change it." : ""),
       "</p>\n";
 foreach my $g (@groups) {
 	my @m = grep { $fs{$_->[0]} } @{$g->{'mounts'}};
@@ -55,8 +50,8 @@ foreach my $g (@groups) {
 		$t += $fs{$x->[0]}->{'total'};
 		$u += &used_of($fs{$x->[0]});
 		}
-	my $on = !grep { !$counted->($_->[0]) } @m;
-	my $badge = &dial_badge($on);
+	my $on = grep { $counted->($_->[0]) } @m;
+	my $badge = &dial_badge($on == @m ? 2 : $on ? 1 : 0);
 	print "<h3>", &group_title($g), " &nbsp;$badge</h3>\n";
 	print &usage_bar($t ? int($u / $t * 100) : 0),
 	      "<p>", &nice_size($u), " of ", &nice_size($t), " used, ",
@@ -79,9 +74,9 @@ print &ui_tabs_end_tab('mode', 'storage');
 
 # --------------------------------------------------------------------- users
 print &ui_tabs_start_tab('mode', 'users');
-my @dirs = grep { $counted->($_) } map { $_->{'dir'} } @$allfs;
-print "<p>Who is using the storage the dial counts (",
-      join(', ', map { "<tt>".&html_escape($_)."</tt>" } @dirs), ").</p>\n";
+my @dirs = grep { $counted->($_) } map { $_->{'dir'} } @all;
+print "<p>", (@dirs ? "Who is using the storage the dial counts (".&dir_list(@dirs).")."
+		    : "The dial counts no filesystem, so there is no list per user."), "</p>\n";
 
 my $shown = 0;
 if (&foreign_available("quota")) {
@@ -151,25 +146,27 @@ sub group_title
 {
 my ($g) = @_;
 my @d = @{$g->{'drives'}};
-my %sz = map { collect_fs::nice($_->{'bytes'}), 1 } @d;
+my %sz = map { disk_storage::nice($_->{'bytes'}), 1 } @d;
 my $size = keys(%sz) == 1 && @d > 1
 	? scalar(@d)." &times; ".(keys %sz)[0]
-	: join(' + ', map { collect_fs::nice($_->{'bytes'}) } @d);
+	: join(' + ', map { disk_storage::nice($_->{'bytes'}) } @d);
 return &html_escape(join(' + ', @{$g->{'names'}}))." &mdash; ".
        &html_escape(join(' + ', map { $_->{'model'} } @d)).", $size ".
        ($g->{'ssd'} ? 'SSD' : 'HDD');
 }
 
+# dial_badge(state) - 2 all counted, 1 some of its filesystems, 0 none
 sub dial_badge
 {
-my ($on) = @_;
-my ($cls, $txt) = $on ? ('label-success', 'Counted on the dashboard dial')
-		      : ('label-default', 'Not counted on the dial');
+my ($state) = @_;
+my ($cls, $txt) = $state == 2 ? ('label-success', 'Counted on the dashboard dial')
+		: $state == 1 ? ('label-warning', 'Partly counted on the dial')
+			      : ('label-default', 'Not counted on the dial');
 return "<span class='label $cls'>$txt</span>" if (!$can_set);
 # _cscript is Webmin's own "come back here" parameter: config.cgi carries it
 # through the form, and both Save and the bottom link go to
-# /virtual-server/ + _cscript, which resolves to this page.
-return "<a class='label $cls' href='../config.cgi?module=virtual-server&amp;section=line7".
+# /mount/ + _cscript, which resolves to this page.
+return "<a class='label $cls' href='../config.cgi?module=mount&amp;section=line1".
        "&amp;_cscript=..%2Fdisk-focus%2F' ".
        "title='Change what the dial counts'>$txt</a>";
 }
@@ -182,19 +179,19 @@ my %why = ( 'RAID0' => 'striped, no redundancy',
 return &html_escape($r).($why{$r} ? " ($why{$r})" : '');
 }
 
-sub describe_setting
+sub dir_list
 {
-my ($v, $groups) = @_;
-my ($mode, @list) = collect_fs::parse_value($v);
-return "all local filesystems (Webmin's default)." if ($mode eq 'all');
-return "all local filesystems, because none of the storage chosen in its ".
-       "setting is mounted." if (!$want);
-return "only the mount points ".join(', ', map { "<tt>".&html_escape($_)."</tt>" } @list)."."
-	if ($mode eq 'dirs');
-my %sel = map { $_, 1 } @list;
-my @names = map { &group_title($_) }
-	    grep { my $g = $_; !grep { !$sel{$_} } @{$g->{'names'}} } @$groups;
-return "only the storage ".join('; ', @names).".";
+return join(', ', map { "<tt>".&html_escape($_)."</tt>" } @_);
+}
+
+# describe_counted() - one sentence that follows "The dial counts"
+sub describe_counted
+{
+my @on  = grep {  $counted->($_) } map { $_->{'dir'} } @all;
+my @off = grep { !$counted->($_) } map { $_->{'dir'} } @all;
+return "all local filesystems." if (!@off);
+return "nothing: every local filesystem is excluded in Webmin's settings." if (!@on);
+return &dir_list(@on).". Excluded in Webmin's settings: ".&dir_list(@off).".";
 }
 
 sub pc_text

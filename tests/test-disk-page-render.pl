@@ -1,7 +1,7 @@
 #!/usr/bin/perl
 # test-disk-page-render.pl - runs disk-focus/index.cgi (the page the disk dial
-# opens) with the theme header/footer stubbed out, once per tab, and checks
-# what it prints. Authentic cannot load from a command line, so how the page
+# opens) with the theme header/footer stubbed out, under several exclusion
+# settings (changed in memory only), and checks what it prints. Authentic cannot load from a command line, so how the page
 # LOOKS in a browser is not covered; everything the page computes is.
 # Read-only.
 
@@ -33,14 +33,30 @@ $code =~ s/^#!.*\n//;
 $code =~ s/&ui_submit\(/&test_submit(/g;
 sub test_submit { return "<input type=submit value=\"$_[0]\">"; }
 
-my $out = '';
+&init_webmin_for_test();
+sub init_webmin_for_test
 {
+require WebminCore;
+WebminCore->import();
+&init_config();
+&foreign_require("mount");
+}
+# page(mounts, regex) -> the page as printed under those exclusions
+sub page
+{
+($mount::config{'sysinfo_exclude_mounts'}, $mount::config{'sysinfo_exclude_mount_regex'}) = @_;
+my $o = '';
+{
+	no warnings;
 	local *STDOUT;
-	open(STDOUT, ">", \$out) || die "capture: $!";
+	open(STDOUT, ">", \$o) || die "capture: $!";
 	eval $code;
 	close(STDOUT);
 }
-check(!$@, "page runs without dying", $@ ? substr($@, 0, 90) : '');
+check(!$@, "page runs without dying ('$_[0]' '$_[1]')", $@ ? substr($@, 0, 90) : '');
+return $o;
+}
+my $out = &page("/data", "");
 check(length($out) > 2000, "produced a real page", length($out)." bytes");
 
 foreach my $w (
@@ -56,27 +72,26 @@ foreach my $w (
     ) {
 	check(index($out, $w->[0]) >= 0, $w->[1]);
 	}
-check(index($out, "Dial settings") < 0, "no Dial settings tab any more");
 check($out =~ m{<a [^>]*href='/sysinfo\.cgi\?mod=virtual-server'[^>]*>&larr; Back to dashboard</a>} ? 1 : 0,
       "Back to dashboard button at the top");
-# Each group's badge must match the live setting, and be a link to
-# Virtualmin's Status collection category that returns here after Save.
-my %vc;
-&read_file("/etc/webmin/virtual-server/config", \%vc);
-my $want = collect_fs::wanted_dirs($vc{'collect_fs'} || '');
-my $href = qr{<a [^>]*href=['"]\.\./config\.cgi\?module=virtual-server&amp;section=line7&amp;_cscript=\.\.%2Fdisk-focus%2F['"][^>]*>};
-my ($on, $off) = (1, 1);
-foreach my $g ([ 'nvme0n1 + nvme1n1', '/' ], [ 'sda', '/data' ]) {
-	my $exp = !$want || $want->{$g->[1]} ? 'Counted on the dashboard dial'
-					     : 'Not counted on the dial';
-	my $ok = $out =~ /<h3>\Q$g->[0]\E[^<]*${href}\Q$exp\E<\/a>/ ? 1 : 0;
-	check($ok, "$g->[0]: badge '$exp' links to the setting");
-	$on &&= $ok;
-	}
-if (!$on || !$off) {
-	my $i = index($out, 'Counted on the dashboard dial');
-	print "      context: ", ($i < 0 ? "no badge in page"
-			       : substr($out, $i > 200 ? $i - 200 : 0, 300)), "\n";
+# Badges and the sentence above them, for each setting. The expected answers
+# are written out, not computed with the module's own code.
+my $href = qr{<a [^>]*href=['"]\.\./config\.cgi\?module=mount&amp;section=line1&amp;_cscript=\.\.%2Fdisk-focus%2F['"][^>]*>};
+my ($yes, $part, $no) = ('Counted on the dashboard dial', 'Partly counted on the dial', 'Not counted on the dial');
+foreach my $c (
+	[ "/data", "",   $yes,  $no,  "<tt>/</tt>, <tt>/boot</tt>. Excluded in Webmin's settings: <tt>/data</tt>." ],
+	[ "",      "",   $yes,  $yes, "all local filesystems." ],
+	[ "/nope", "",   $yes,  $yes, "all local filesystems." ],
+	[ "/boot", "",   $part, $yes, "<tt>/</tt>, <tt>/data</tt>. Excluded in Webmin's settings: <tt>/boot</tt>." ],
+	[ "",      "^/", $no,   $no,  "nothing: every local filesystem is excluded in Webmin's settings." ],
+    ) {
+	my ($m, $r, $nv, $sd, $say) = @$c;
+	my $p = &page($m, $r);
+	my $l = "excluded '$m$r'";
+	check($p =~ /<h3>nvme0n1 \+ nvme1n1[^<]*${href}\Q$nv\E<\/a>/ ? 1 : 0, "$l: NVMe pair '$nv'");
+	check($p =~ /<h3>sda[^<]*${href}\Q$sd\E<\/a>/ ? 1 : 0, "$l: sda '$sd'");
+	check(index($p, "<b>The dial counts</b> $say") >= 0, "$l: sentence is right");
+	check(($p =~ /Biggest users on <tt>\/<\/tt>/ ? 1 : 0) == ($r ? 0 : 1), "$l: user list for / ".($r ? "absent" : "present"));
 	}
 # Numbers must follow the dashboard dial's rule: used = total - free, so the
 # root-reserved blocks count as used and used + free = total. (Until
@@ -145,6 +160,6 @@ if (open(my $pm, '<', '/proc/mounts')) {
 	}
 check(@bind && !(grep { index($out, $_) >= 0 } @bind), "bind mount not listed",
       scalar(@bind)." bind mount(s) on this box");
-check($out !~ /Biggest users on <tt>\/data/, "no per-user list for the uncounted /data");
+check($out !~ /Biggest users on <tt>\/data/, "no per-user list for the excluded /data");
 print "\nfailures: $fails\n";
 exit($fails ? 1 : 0);

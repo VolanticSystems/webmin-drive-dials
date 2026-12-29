@@ -45,11 +45,10 @@ return @rv;
 }
 
 # focus_mount_list()
-# The mount points this module reports on. Since 2026-10-08 the dashboard
-# dial's own setting decides (Virtualmin's "Filesystems to include in local
-# disk space", collect_fs, made to work by collect-fs-lib.pl), so this panel,
-# this module's page and the dial always agree. The module's older 'mounts'
-# setting is only the fallback when that one is unset.
+# The mount points this module reports on. Virtualmin's "Filesystems to
+# include in local disk space" (collect_fs, read by collect-fs-lib.pl) decides,
+# so this panel and this module's page always agree. The module's own 'mounts'
+# setting is the fallback when that one is unset.
 sub focus_mount_list
 {
 my $lib = &module_root_directory("disk-focus")."/collect-fs-lib.pl";
@@ -76,6 +75,41 @@ my $want = collect_fs::wanted_dirs($setting);
 return undef if (!$want);
 return undef if (!grep { $fs->{$_} && $fs->{$_}->{'total'} } keys %$want);
 return $want;
+}
+
+# list_hdd_groups()
+# Storage groups made of spinning drives (queue/rotational = 1), from
+# collect-fs-lib.pl's list_groups, each with its mounted filesystems summed:
+# label (drive models), dirs, total, free, used, used_percent. Used = total -
+# free, the dial's rule. Empty list when the box has no spinning drive or the
+# helper is missing.
+sub list_hdd_groups
+{
+my $lib = &module_root_directory("disk-focus")."/collect-fs-lib.pl";
+return () if (!-r $lib || !do $lib);
+&foreign_require("mount");
+my (undef, undef, $disks, undef) = &mount::local_disk_space();
+my %bydir = map { $_->{'dir'}, $_ } @{$disks || []};
+my @rv;
+foreach my $g (collect_fs::list_groups()) {
+	next if ($g->{'ssd'});
+	my @dirs = grep { $bydir{$_} && $bydir{$_}->{'total'} }
+		   map { $_->[0] } @{$g->{'mounts'}};
+	next if (!@dirs);
+	my ($t, $f) = (0, 0);
+	foreach my $d (@dirs) {
+		$t += $bydir{$d}->{'total'};
+		$f += $bydir{$d}->{'free'};
+		}
+	my %models;
+	$models{$_->{'model'}}++ foreach (@{$g->{'drives'}});
+	my $label = join(" + ", map { ($models{$_} > 1 ? "$models{$_} &times; " : "").
+				      &html_escape($_) } sort keys %models);
+	push(@rv, { 'label' => $label, 'dirs' => \@dirs,
+		    'total' => $t, 'free' => $f, 'used' => $t - $f,
+		    'used_percent' => int(($t - $f) / $t * 100) });
+	}
+return @rv;
 }
 
 # focus_totals(&disks)

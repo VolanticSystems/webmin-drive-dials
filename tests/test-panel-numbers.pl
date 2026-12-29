@@ -1,7 +1,8 @@
 #!/usr/bin/perl
 # test-panel-numbers.pl - the module's own Dashboard panel must count used
 # space the way the dial does: used = total - free (root-reserved blocks are
-# used), percent = int(used / total * 100). Read-only. Run on fsn1.
+# used), percent = int(used / total * 100). Read-only. Run on
+# our server.
 
 BEGIN {
 	push(@INC, "/usr/libexec/webmin");

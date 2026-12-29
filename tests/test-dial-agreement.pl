@@ -3,12 +3,12 @@
 # with what the dashboard dial really counts, for every kind of setting,
 # including settings that match nothing (the dial then falls back to all).
 #
-# The dial side is collect_fs::apply, the code the system-status hook runs.
+# The dial side is collect_fs::apply, the code the hook on our server runs.
 # The page side is dial_counted_dirs. For each setting, the total size of the
 # filesystems the page marks Counted must equal the dial's disk_total.
 # CONTROL: the page's formula before 2026-10-09 (wanted_dirs alone) is run
 # through the same settings and must disagree on the ones that match nothing.
-# Read-only; no setting is changed. Run on fsn1.
+# Read-only; no setting is changed. Run on our server.
 
 BEGIN {
 	push(@INC, "/usr/libexec/webmin");

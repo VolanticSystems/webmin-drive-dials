@@ -8,10 +8,10 @@
 #   Who's using it   - the biggest users and Virtualmin domains on that storage
 #
 # Storage is grouped (collect-fs-lib.pl list_groups): drives used together, such
-# as fsn1's RAID 0 NVMe pair, are one entry, because half of a striped pair is
+# as our server's RAID 0 NVMe pair, are one entry, because half of a striped pair is
 # not something you can choose. SSD/HDD comes from the kernel's rotational flag.
 # The dial reaches this page through the hidden 'disk-usage' module, which the
-# theme already prefers over Disk Quotas for the disk dial. (fsn1, 2026-10-08)
+# theme already prefers over Disk Quotas for the disk dial.
 
 require './disk-focus-lib.pl';
 require './collect-fs-lib.pl';
@@ -29,7 +29,7 @@ my $counted = sub { !$want || $want->{$_[0]} };
 my @groups = collect_fs::list_groups();
 
 &ui_print_header(undef, $text{'index_title'}, "", undef, 0, 1);
-# Back to the dashboard the dial was clicked on (Virtualmin's, as on fsn1).
+# Back to the dashboard the dial was clicked on (Virtualmin's, if it is installed).
 my $dash = &foreign_available("virtual-server") ? "/sysinfo.cgi?mod=virtual-server"
 						 : "/sysinfo.cgi";
 print "<p><a class='btn btn-default' href='$dash'>&larr; Back to dashboard</a></p>\n";
@@ -140,7 +140,7 @@ print &ui_tabs_end(1);
 # Used is total minus free, as the dashboard dial counts it, so the blocks
 # reserved for root count as used and used + free = total. Taking the
 # filesystem's own 'used' figure counted the reserve as free and made this
-# page read about 5 points emptier than the dial (37% vs 42% on fsn1).
+# page read about 5 points emptier than the dial (37% vs 42% on our server).
 sub used_of
 {
 my ($f) = @_;

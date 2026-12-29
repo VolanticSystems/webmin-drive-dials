@@ -1,10 +1,12 @@
 # collect-fs-lib.pl
 # Makes Virtualmin's "Filesystems to include in local disk space" setting
-# (virtual-server config key collect_fs) actually work. Webmin 2.670 and
-# Virtualmin 8.2 show that setting but no code reads it, so the dashboard's
-# disk dial always sums every local filesystem. (fsn1, 2026-10-08.)
+# (virtual-server config key collect_fs) actually work. Virtualmin shows that
+# setting but no code reads it, so on its own it does not change the
+# dashboard's disk dial. Written before Webmin 2.680 brought its own setting
+# for this (sysinfo_exclude_*, webmin/webmin#2870).
 #
-# Loaded with "do" from two hooks, neither of which is ours:
+# Used by this module's pages. On our server it is also loaded with "do" from
+# two hooks in files that are not ours; the hooks are not in this repository:
 #   system-status/system-status-lib.pl  collect_system_info()  -> apply()
 #   virtual-server/config_info.pl       show_/parse_collect_fs -> show_field()/parse_field()
 # Pure Perl plus /proc and /sys; no Webmin calls, so it runs in any package.

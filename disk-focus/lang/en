@@ -12,3 +12,5 @@ index_used=Used
 index_free=Free
 index_total=Total
 index_pc=Used %
+hdd_title=Hard disk (HDD)
+hdd_outof=$1 of $2 used, $3 free

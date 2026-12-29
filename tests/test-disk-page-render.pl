@@ -81,7 +81,7 @@ if (!$on || !$off) {
 # Numbers must follow the dashboard dial's rule: used = total - free, so the
 # root-reserved blocks count as used and used + free = total. (Until
 # 2026-10-09 the page counted the reserve as free and read ~5 points emptier
-# than the dial: 37% vs 42% on fsn1.)
+# than the dial: 37% vs 42% on our server.)
 &foreign_require("mount");
 my (undef, undef, $allfs) = &mount::local_disk_space();
 my %fsd = map { $_->{'dir'}, $_ } @$allfs;

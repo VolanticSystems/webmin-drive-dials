@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0
+## 1.0 (December 31, 2026)
 
 First release as Drive Dials. It replaces the earlier Webmin disk overview module
 in this repository.
@@ -11,5 +11,5 @@ in this repository.
 * Add browsing of the largest folders and files, measured on demand or every night
 * Add a page to choose what "Local disk space" on the Dashboard counts, using the setting of Webmin 2.680
 * Add support for btrfs over several drives, ZFS pools and containers
-* Add access control for folder sizes
-* Move all texts to the language file
+* Add a permission for who may see folder sizes
+* Add translation support: every text is in the language file

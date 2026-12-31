@@ -1,7 +1,0 @@
-name=Primary Disk Usage
-category=system
-os_support=*-linux solaris freebsd hpux openbsd netbsd
-desc=Primary Disk Usage
-longdesc=Shows the drives, the filesystems on them and the largest users of the space, and adds a panel for the filesystems the Dashboard disk dial counts.
-version=1.1
-readonly=1

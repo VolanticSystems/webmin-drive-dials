@@ -1,120 +1,168 @@
-# Webmin disk overview
+# Drive Dials for Webmin
 
-A small Webmin module that answers the question the Dashboard's disk dial
-raises: *which disks, how full, and who is using them?*
+**Every disk gets its own dial on the Webmin and Virtualmin Dashboard. Click one, and see what is filling it.**
 
-In stock Webmin, a click on that dial opens a per-user quota table for `/`
-only. With this module it opens a page that shows the drives, the
-filesystems on them, and the largest users of the space.
+![Webmin](https://img.shields.io/badge/Webmin-2.680%2B-orange)
+![Platform](https://img.shields.io/badge/platform-Linux-green)
+![Perl](https://img.shields.io/badge/Perl-strict-blue)
+[![Tests](https://github.com/VolanticSystems/webmin-drive-dials/actions/workflows/tests.yml/badge.svg)](https://github.com/VolanticSystems/webmin-drive-dials/actions/workflows/tests.yml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey)](LICENSE)
 
-![Storage tab: each set of drives with its filesystems, RAID level and usage](screenshots/storage.png)
+![The Dashboard with a dial for each disk, and the editor open below it](screenshots/dial-editor.png)
 
-![Who's using it tab: the largest users and the largest Virtualmin domains](screenshots/whos-using-it.png)
+## The problem
 
-*User names, domains, the host name and its address in the screenshots are
-replaced with example values. The figures are real. The screenshots are from the
-earlier version (see Status); the line above the drives reads differently now.*
+The Webmin Dashboard has four fixed dials. The one for disk space adds every
+local disk together, so on a server with 1 TB of fast SSD and a 22 TB hard disk
+it shows one percentage. The SSDs can be full while the dial says 25%.
 
-## What it shows
+And when a disk does fill up, the next question is always the same: *with what?*
+Answering it has meant a terminal and a series of `du` commands.
 
-**Storage tab**
+## What Drive Dials does
 
-- Drives that are used together (an mdraid or LVM set) are one entry, because
-  half of a striped pair is not a meaningful unit. Each entry shows the drive
-  models, their size, and whether they are SSD or HDD.
-- Under each entry are its filesystems, with RAID level ("RAID1 (mirrored)",
-  "RAID0 (striped, no redundancy)"), type and usage. Bind mounts of the same
-  device are not listed twice.
-- Used space is total minus free, the way the Dashboard dial counts it. The
-  blocks ext4 reserves for root count as used, so for the same filesystems the
-  page and the dial show the same percentage.
-- A badge on each entry says whether the Dashboard dial counts it, fully,
-  partly or not at all. The badge links to the setting that decides this.
+**A Dashboard you arrange yourself.** A gear beside "System Information" opens an
+editor on the spot. Add, move, rename and remove dials, choose the text size, and
+set how many go in a row. A dial can show the CPU, real or virtual memory, one
+disk, all disks together, or a single filesystem such as `/boot`. Every user has
+their own arrangement.
 
-**Who's using it tab**
+**From "it is full" to "this is why" in a few clicks.** A disk dial opens the page
+of that disk: its drives and RAID layout, its filesystems, its largest users and
+Virtualmin domains, and its largest folders. Click a folder to go into it, as deep
+as you like. The sizes are measured in the background at the lowest priority, on
+demand or every night, so browsing them is instant.
 
-- The ten largest users on each counted filesystem that has quotas, with a
-  link to the full Disk Quotas list.
-- If Virtualmin is installed, the ten largest virtual servers, sub-servers
-  included.
+![Looking inside a folder: the largest items first, with their share](screenshots/folders.png)
 
-**On the Dashboard**
+**A total that means something.** Choose which disks count in the Dashboard's
+"Local disk space" line. This puts a simple page in front of Webmin's own setting
+for it.
 
-- A panel with the usage of the counted filesystems.
-- A separate dial for spinning drives, if there are any, so a large, slow
-  drive has its own figure. (Not in the screenshots.)
+![Choosing which filesystems the Local disk space line counts](screenshots/local-disk-space.png)
 
-## What the dial counts
+## Designed to be a good guest
 
-Since version 2.680, Webmin can leave filesystems out of the Dashboard's disk
-total ([webmin/webmin#2870](https://github.com/webmin/webmin/pull/2870)). The
-fields are in the module configuration of Disk and Network Filesystems:
-filesystem types, mount points, or a regular expression.
+**It changes no file of Webmin, Virtualmin or the theme.** There is nothing to
+patch and nothing for an update to overwrite. Uninstalling takes out its script
+and its scheduled job.
 
-This module has no such setting of its own. It asks Webmin's own filter which
-filesystems count, and uses the answer for the badges, the "Who's using it"
-tab and the Dashboard panel. The dial for spinning drives ignores the
-exclusions on purpose: it is there for the drives that were left out.
+**It fails safely.** If the module does not answer, or a new version of the theme
+changes what the script relies on, the Dashboard shows its normal four dials.
 
-On a Webmin older than 2.680 everything counts, as it does on the dial, and
-the badges are not links.
+**It understands real storage.** Drives that work together in RAID, LVM or btrfs
+are one disk, because half of a striped pair is not a meaningful unit. A ZFS pool
+is one disk too. A disk keeps its number and its name when another is added,
+pulled or renamed by the kernel.
 
-Authentic Theme keeps a copy of the Dashboard. After a change of the setting,
-the page is right at once; the dial follows when the Dashboard refreshes.
+**It is ready for translation.** Every text, including those in the browser script,
+is in the language file.
 
-## Status
+## Install
 
-Written for one production server: AlmaLinux 10, Webmin 2.680, Virtualmin 8.3,
-two 512 GB NVMe SSDs in RAID and one 22 TB HDD. An earlier version has been in
-daily use there since October 2026. That version followed a workaround from
-before Webmin had the setting. The version here follows the setting itself. It
-passes the tests below on that server, but it is not in daily use yet.
+1. Download `drive-dials.wbm.gz` from
+   [Releases](https://github.com/VolanticSystems/webmin-drive-dials/releases).
+2. In Webmin, open **Webmin Configuration**, then **Webmin Modules**, and install
+   the file.
+3. Reload Webmin in the browser. The gear is beside "System Information".
 
-It has not been tested anywhere else, and there is no packaged release. The
-drive grouping reads `/sys`, so it is Linux only.
+Or on the command line:
 
-The code is public so that the Webmin maintainers can see all of it. Whether
-a page like this belongs in Webmin itself is being discussed in
-[webmin/webmin#2878](https://github.com/webmin/webmin/issues/2878). A version
-for Webmin would be named `disk-usage` itself instead of redirecting.
+```sh
+/usr/share/webmin/install-module.pl drive-dials.wbm.gz     # Debian, Ubuntu
+/usr/libexec/webmin/install-module.pl drive-dials.wbm.gz   # RHEL, AlmaLinux, Rocky
+```
 
-## How the dial opens this page
+To build the package from source, run `sh make-package.sh`.
 
-Authentic Theme sends a click on the disk dial to `/disk-usage` if a module of
-that name exists. Webmin does not ship one, so `disk-usage/` is a hidden
-module that takes the name and redirects to `disk-focus/`. The theme itself
-is not changed.
+To remove it, delete the modules *Drive Dials* and *Disk Usage* on the same page.
+Your saved arrangement stays in `/etc/webmin/drive-dials`, and "Local disk space"
+keeps counting what you chose.
 
-## Files
+### Requirements
 
-| Path | What it is |
+- Linux, with Webmin and Authentic Theme, its default theme
+- Webmin 2.680 or newer to choose what "Local disk space" counts; the rest does
+  not depend on it, but has not been tested on older versions
+
+## How it works
+
+| Part | What it does |
 |---|---|
-| `disk-focus/index.cgi` | the page with the two tabs |
-| `disk-focus/system_info.pl` | the Dashboard panel and the dial for spinning drives |
-| `disk-focus/disk-focus-lib.pl` | which filesystems are counted, and their totals |
-| `disk-focus/storage-lib.pl` | drive grouping, SSD or HDD, RAID levels |
-| `disk-usage/` | the hidden redirect |
-| `tests/` | the checks described below |
+| `drive-dials/dials.js` | Draws the dials and the editor. Installed between two marked lines in `/etc/webmin/authentic-theme/scripts.js`, the file Authentic Theme provides for local scripts. Anything else in that file stays. |
+| `drive-dials/dials.cgi` | Gives the script its figures and saves each user's dials |
+| `drive-dials/index.cgi` | The page of a disk |
+| `drive-dials/folders.cgi` | The page of a folder |
+| `drive-dials/count.cgi` | What "Local disk space" counts |
+| `drive-dials/storage-lib.pl` | Finds drives, RAID levels and filesystems from `/sys` and `/proc` |
+| `drive-dials/folders-lib.pl` | Measures folders with `du`, and reads the results |
+| `disk-usage/` | A small hidden module. Authentic Theme opens a module of this name when its own disk dial is clicked; this one leads to Drive Dials. |
 
-## Tests
+Outside its own directories, the module writes to three places: the script file
+above, Webmin's setting for "Local disk space" when you press Save on that page,
+and Webmin's own scheduler if you ask for nightly measuring.
 
-The tests run on the server and read its real drives, quotas and Virtualmin
-domains. Some expect our hardware (an NVMe pair and one HDD) and will fail
-elsewhere.
+Folder names can be sensitive. Access to them is a separate option in Webmin's
+access control for the module.
 
-| Test | What it checks |
-|---|---|
-| `test-disk-page-render.pl` | the figures on the page against Webmin's disk data, `repquota` and `virtualmin list-domains`, and the badges under five exclusion settings |
-| `test-exclusions.pl` | what counts under nine exclusion settings, against a written list, `df` and Webmin's own Dashboard total; also a Webmin without the setting |
-| `test-hdd-dial.pl` | the dial for spinning drives against `df`, and that exclusions do not remove it |
-| `test-panel-numbers.pl` | the figures in the Dashboard panel against `df` |
-| `test-storage-groups.pl` | drives, sizes and SSD or HDD against `lsblk`; grouping, RAID labels and bind mounts |
-| `test-dial-route.pl` | the `disk-usage` module, the link to the setting and the way back after saving; following the redirect itself needs a browser |
+## Quality
 
-The tests change exclusion settings in their own memory only, never in Webmin's
-configuration. `DF_DIR` points a test at another copy of the module, to confirm
-that it fails on a version with the fault it guards against.
+The module follows the conventions of the Webmin source tree: its code style, its
+language files, its access control and its test layout. The tests use `Test::More`
+and run Webmin's own `perlcritic` profile.
 
-## Licence
+```sh
+prove -r drive-dials/t                               # changes nothing, needs no Webmin
+DRIVE_DIALS_LIVE=1 prove -r drive-dials/t/live.t     # as root, on a server that has it
+```
+
+More than 80 checks cover, among others, disk detection on twelve made-up machines
+(virtual disks, RAID, btrfs, ZFS, containers), damaged and hostile input, and what
+the module writes outside its own directories.
+
+| Tested on | Webmin | How |
+|---|---|---|
+| AlmaLinux 10 with Virtualmin 8.3 | 2.680 | In daily use on a production server, and checked in the browser |
+| Debian 12, clean install | 2.691 | Installation and automated tests |
+
+ZFS and btrfs are covered by the made-up machines only. Reports from real ones are
+welcome.
+
+## For Webmin maintainers
+
+`drive-dials/` is laid out so that it can be dropped into the Webmin tree as it is.
+The one part that would be better inside Authentic Theme is the script that draws
+the dials: the theme builds that row itself, and a small way for modules to add
+dials to it would replace most of `dials.js`. I would be glad to do that work.
+
+The discussion is in
+[webmin/webmin#2878](https://github.com/webmin/webmin/issues/2878).
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `prove -r drive-dials/t` first,
+and add new texts to `drive-dials/lang/en`.
+
+## About the author
+
+Drive Dials is designed and maintained by **Bob McLaughlin** of
+[Volantic Systems](https://volantic.systems), an independent data, AI and
+infrastructure consultancy in Amsterdam. It started the way our tools usually do:
+a production server had a question its dashboard could not answer.
+
+Earlier contributions to this ecosystem, all merged:
+
+- [webmin/webmin#2766](https://github.com/webmin/webmin/pull/2766): the right
+  certificate for every host name on all of Webmin's SSL listeners
+- [virtualmin/virtualmin-gpl#1236](https://github.com/virtualmin/virtualmin-gpl/pull/1236):
+  conflicting Dovecot SSL configuration
+- [virtualmin/virtualmin-gpl#1308](https://github.com/virtualmin/virtualmin-gpl/pull/1308):
+  removal of a disk space option that no longer did anything
+
+Also by Volantic Systems:
+[FirewallD Rich Rules for Webmin](https://github.com/VolanticSystems/webmin-rich-rules)
+and [Trace Anywhere](https://github.com/VolanticSystems/trace-anywhere).
+
+## License
 
 BSD 3-Clause, the same as Webmin. See [LICENSE](LICENSE).

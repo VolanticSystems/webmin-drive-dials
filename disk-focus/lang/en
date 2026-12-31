@@ -1,8 +1,0 @@
-index_title=Primary Disk Usage
-df_title=Primary Disk Usage
-df_outof=$1 of $2 used ($3%)
-df_header_one=Filesystem $1 &ndash; $2 free
-df_header_multi=$1 filesystems &ndash; $2 of $3 used ($4%)
-df_none=Every local filesystem is excluded from the Dashboard
-hdd_title=Hard disk (HDD)
-hdd_outof=$1 of $2 used, $3 free

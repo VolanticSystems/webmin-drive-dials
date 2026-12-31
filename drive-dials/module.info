@@ -1,0 +1,7 @@
+name=Drive Dials
+category=system
+os_support=*-linux
+desc=Drive Dials
+longdesc=Choose the dials on the Dashboard, with a dial for every disk, and see what fills a disk and who is using it.
+depends=mount webmincron
+version=1.0

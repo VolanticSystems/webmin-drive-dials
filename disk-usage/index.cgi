@@ -1,13 +1,17 @@
 #!/usr/bin/perl
-# disk-usage/index.cgi - forwards to Primary Disk Usage (disk-focus).
+# Forwards to Drive Dials.
 #
-# Authentic theme sends a click on the dashboard disk dial to /disk-usage when
-# a module of that name is available, and to the Disk Quotas list otherwise.
-# Webmin (2.680) ships no such module, so this hidden one claims the name and
-# forwards, with no change to the theme. If an official disk-usage module ever
-# arrives it replaces this, and the dial simply opens that instead.
+# Authentic Theme sends a click on the disk dial of the Dashboard to
+# /disk-usage when a module of that name is available, and to the Disk Quotas
+# list otherwise. Webmin ships no such module, so this hidden one takes the name
+# and forwards, with no change to the theme.
 
 BEGIN { push(@INC, ".."); };
+use strict;
+use warnings;
 use WebminCore;
 &init_config();
-&redirect("/disk-focus/");
+
+# Back to the page the theme would have opened, if only this module is left
+&redirect(&foreign_exists("drive-dials") ? "/drive-dials/"
+					 : "/quota/list_users.cgi?dir=%2F");
